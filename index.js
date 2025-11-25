@@ -1,7 +1,8 @@
 // === Constants ===
 const BASE = "https://fsa-crud-2aa9294fe819.herokuapp.com/api";
-const COHORT = ""; // Make sure to change this!
-const API = BASE + COHORT;
+// Replace "2510-FTB-CT-WEB-PT" with your assigned cohort string, which should be provided by your instructor or in your assignment instructions.
+const COHORT = "2510-FTB-CT-WEB-PT"; // Make sure to change this!
+const API = BASE + "/" + COHORT;
 
 // === State ===
 let parties = [];
@@ -39,7 +40,6 @@ async function getRsvps() {
     const response = await fetch(API + "/rsvps");
     const result = await response.json();
     rsvps = result.data;
-    render();
   } catch (e) {
     console.error(e);
   }
@@ -51,7 +51,7 @@ async function getGuests() {
     const response = await fetch(API + "/guests");
     const result = await response.json();
     guests = result.data;
-    render();
+    // Removed render() to avoid unnecessary re-renders
   } catch (e) {
     console.error(e);
   }
@@ -95,15 +95,38 @@ function SelectedParty() {
 
   const $party = document.createElement("section");
   $party.innerHTML = `
-    <h3>${selectedParty.name} #${selectedParty.id}</h3>
+    <h3>${selectedParty.name}</h3>
+    <!-- If you want to show the id, style it differently below -->
+    <!-- <span style="color: #888; font-size: 0.9em;">ID: ${
+      selectedParty.id
+    }</span> -->
     <time datetime="${selectedParty.date}">
       ${selectedParty.date.slice(0, 10)}
     </time>
     <address>${selectedParty.location}</address>
     <p>${selectedParty.description}</p>
-    <GuestList></GuestList>
+    <div id="guest-list-placeholder"></div>
+    <button id="delete-party-btn">Delete Party</button>
   `;
-  $party.querySelector("GuestList").replaceWith(GuestList());
+  $party.querySelector("#guest-list-placeholder").replaceWith(GuestList());
+
+  // Add delete button functionality
+  const $deleteBtn = $party.querySelector("#delete-party-btn");
+  $deleteBtn.addEventListener("click", async () => {
+    if (confirm("Are you sure you want to delete this party?")) {
+      try {
+        const response = await fetch(API + "/events/" + selectedParty.id, {
+          method: "DELETE",
+        });
+        if (!response.ok) throw new Error("Failed to delete party");
+        selectedParty = null;
+        await getParties();
+        render();
+      } catch (err) {
+        alert("Error deleting party: " + err.message);
+      }
+    }
+  });
 
   return $party;
 }
@@ -128,6 +151,56 @@ function GuestList() {
   return $ul;
 }
 
+/** Renders a form for creating a new party and handles submission */
+function PartyForm() {
+  const $form = document.createElement("form");
+  $form.innerHTML = `
+    <h2>Create New Party</h2>
+    <label>
+      Name
+      <input type="text" name="name" required />
+    </label>
+    <label>
+      Description
+      <input type ="text" name="description" required />
+    </label>
+    <label>
+      Date
+      <input name="date" type="date" required />
+    </label>
+    <label>
+      Location
+      <input type="text" name="location" required />
+    </label>
+    <button type="submit">Add Party</button>
+  `;
+
+  $form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const formData = new FormData($form);
+    const isoDate = new Date(formData.get("date")).toISOString();
+    const newParty = {
+      name: formData.get("name"),
+      description: formData.get("description"),
+      date: isoDate,
+      location: formData.get("location"),
+    };
+    try {
+      const response = await fetch(API + "/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newParty),
+      });
+      if (!response.ok) throw new Error("Failed to create party");
+      await getParties();
+      $form.reset();
+    } catch (err) {
+      alert("Error creating party: " + err.message);
+    }
+  });
+  return $form;
+}
+
 // === Render ===
 function render() {
   const $app = document.querySelector("#app");
@@ -138,6 +211,9 @@ function render() {
         <h2>Upcoming Parties</h2>
         <PartyList></PartyList>
       </section>
+      <section>
+        <PartyForm></PartyForm>
+      </section>
       <section id="selected">
         <h2>Party Details</h2>
         <SelectedParty></SelectedParty>
@@ -146,6 +222,7 @@ function render() {
   `;
 
   $app.querySelector("PartyList").replaceWith(PartyList());
+  $app.querySelector("PartyForm").replaceWith(PartyForm());
   $app.querySelector("SelectedParty").replaceWith(SelectedParty());
 }
 
